@@ -1,0 +1,9 @@
+Package: com.lyamff.spotifyliquidglass
+Name: Lyam FF Liquid Glass Theme
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Dreamy twilight purple liquid glass theme for Spotify iOS (9.1.78).
+Maintainer: Lyam FF
+Author: Lyam FF
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000)

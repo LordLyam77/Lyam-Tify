@@ -1,0 +1,49 @@
+name: Build Lyam-Tify Liquid Glass
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: 'Optional direct URL to Spotify IPA to inject the theme dylib into'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos & iOS SDKs
+        run: |
+          export THEOS="$HOME/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
+          rm -rf "$THEOS/sdks"
+          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
+
+      - name: Build LyamFFLiquidGlassTheme (.dylib & .deb)
+        run: |
+          cd LyamFFLiquidGlassTheme
+          make package FINALPACKAGE=1
+          mkdir -p ../dist
+          cp .theos/obj/debug/LyamFFLiquidGlassTheme.dylib ../dist/ 2>/dev/null || cp .theos/obj/LyamFFLiquidGlassTheme.dylib ../dist/
+          cp packages/*.deb ../dist/
+
+      - name: Inject into IPA (if ipa_url provided)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.ipa_url != '' }}
+        run: |
+          python3 -m pip install --upgrade pip
+          pip3 install https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
+          curl -L "${{ inputs.ipa_url }}" -o input.ipa
+          cyan -i input.ipa -o dist/Lyam-Tify-LiquidGlass.ipa -f dist/LyamFFLiquidGlassTheme.dylib
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lyam-Tify-LiquidGlass
+          path: dist/

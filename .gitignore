@@ -1,0 +1,4 @@
+*.ipa
+.theos/
+packages/
+.DS_Store

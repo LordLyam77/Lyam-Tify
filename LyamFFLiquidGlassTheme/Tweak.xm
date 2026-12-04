@@ -1,3 +1,5 @@
+%config(generator=internal);
+
 #import "ThemeConstants.h"
 #import <objc/runtime.h>
 

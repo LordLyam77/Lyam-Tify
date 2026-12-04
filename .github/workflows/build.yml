@@ -33,6 +33,7 @@ jobs:
           make package FINALPACKAGE=1
           mkdir -p ../dist
           cp .theos/obj/debug/LyamFFLiquidGlassTheme.dylib ../dist/ 2>/dev/null || cp .theos/obj/LyamFFLiquidGlassTheme.dylib ../dist/
+          install_name_tool -id @rpath/LyamFFLiquidGlassTheme.dylib ../dist/LyamFFLiquidGlassTheme.dylib
           cp packages/*.deb ../dist/
 
       - name: Inject into IPA (if ipa_url provided)

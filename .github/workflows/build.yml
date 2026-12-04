@@ -20,6 +20,7 @@ jobs:
 
       - name: Install Theos & iOS SDKs
         run: |
+          brew install ldid dpkg
           export THEOS="$HOME/theos"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"

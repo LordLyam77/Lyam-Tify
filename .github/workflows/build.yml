@@ -35,6 +35,7 @@ jobs:
           cp .theos/obj/debug/LyamFFLiquidGlassTheme.dylib ../dist/ 2>/dev/null || cp .theos/obj/LyamFFLiquidGlassTheme.dylib ../dist/
           install_name_tool -id @rpath/LyamFFLiquidGlassTheme.dylib ../dist/LyamFFLiquidGlassTheme.dylib
           cp packages/*.deb ../dist/
+          xcrun ibtool --compile ../dist/LaunchScreen.storyboardc LaunchScreen.storyboard || true
 
       - name: Inject into IPA (if ipa_url provided)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.ipa_url != '' }}

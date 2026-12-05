@@ -4,7 +4,7 @@
 #import <objc/runtime.h>
 
 // ============================================================================
-// MARK: - SPOTIFY 9.1.78 / CHROMA.PW CLASS FORWARD DECLARATIONS
+// MARK: - SPOTIFY 9.1.0 / EEVEE CLASS FORWARD DECLARATIONS
 // ============================================================================
 
 @interface SPTEncoreLabel : UILabel
@@ -22,16 +22,24 @@
 @interface SPTNowPlayingBar : UIView
 @end
 
-@interface SGGlassView : UIView
-@end
-
 // ============================================================================
-// MARK: - HELPER: CLASS NAME MATCHING (SAFE FOR SWIFT-MANGLED NAMES)
+// MARK: - HELPERS
 // ============================================================================
 
 static inline BOOL LFClassMatches(id obj, NSString *substring) {
     if (!obj) return NO;
     return [NSStringFromClass([obj class]) containsString:substring];
+}
+
+static inline NSString *LFRebrandText(NSString *text) {
+    if (!text) return nil;
+    if ([text isEqualToString:@"Spotify"] || [text isEqualToString:@"Spotify Free"]) {
+        return kLFBrandName;
+    }
+    if ([text isEqualToString:@"Spotify Premium"] || [text isEqualToString:@"Get Premium"]) {
+        return @"Lyam-Tify Glass";
+    }
+    return text;
 }
 
 static inline void LFStylePlayButtonGradient(UIButton *button) {
@@ -53,14 +61,13 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
     grad.cornerRadius = MIN(button.bounds.size.width, button.bounds.size.height) * 0.5;
     button.backgroundColor = [UIColor clearColor];
     button.tintColor = [LFTheme textPrimary];
-    [LFTheme applyLavenderGlowToLayer:button.layer radius:18.0 opacity:0.65f];
+    [LFTheme applyLavenderGlowToLayer:button.layer radius:16.0 opacity:0.60f];
 }
 
 // ============================================================================
 // MARK: - 0. GLOBAL ACCENTS, CONTROLS, HEADERS & SHEETS
 // ============================================================================
 
-// Replace Spotify Green (#1DB954 / #1ED760) globally in UIKit controls
 %hook UIView
 - (void)setTintColor:(UIColor *)tintColor {
     if (LFIsSpotifyGreen(tintColor)) {
@@ -80,76 +87,18 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
     %orig;
     if (!self.window) return;
 
-    // ------------------------------------------------------------------------
-    // SCREEN 1: HOME (Home_EvoPageImpl, HomeHeaderView, HomeCard, SGHomeGradientView)
-    // ------------------------------------------------------------------------
-    if (LFClassMatches(self, @"SGHomeGradientView") || LFClassMatches(self, @"Home_EvoPageImpl")) {
-        [LFTwilightBackgroundView attachToView:self];
-    } else if (LFClassMatches(self, @"HomeCard") || LFClassMatches(self, @"Home_AnchorsAndShortcuts")) {
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFCardCornerRadius heavyBlur:NO];
-        [glass applyToHostView:self];
-    } else if (LFClassMatches(self, @"HomeHeaderView")) {
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFCardCornerRadius heavyBlur:NO];
-        [glass applyToHostView:self];
-    }
-
-    // ------------------------------------------------------------------------
-    // SCREEN 2: SEARCH (SearchBar, SearchField, SearchHeaderFind, SGRSearchCardPlate)
-    // ------------------------------------------------------------------------
-    else if (LFClassMatches(self, @"SGRSearchCardPlate")) {
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFCardCornerRadius heavyBlur:NO];
-        [glass applyToHostView:self];
-    } else if (LFClassMatches(self, @"SearchHeaderFind") || LFClassMatches(self, @"SearchToolBar")) {
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:22.0 heavyBlur:NO];
-        [glass applyToHostView:self];
-    }
-
-    // ------------------------------------------------------------------------
-    // SCREEN 3: LIBRARY (YourLibraryContent, YourLibraryHeaderView, YourLibraryFolderHeader)
-    // ------------------------------------------------------------------------
-    else if (LFClassMatches(self, @"YourLibraryContent")) {
-        [LFTwilightBackgroundView attachToView:self];
-    } else if (LFClassMatches(self, @"YourLibraryHeaderView") || LFClassMatches(self, @"YourLibrarySearchHeaderView")) {
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFCardCornerRadius heavyBlur:NO];
-        [glass applyToHostView:self];
-    } else if (LFClassMatches(self, @"YourLibraryFolderHeader")) {
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:20.0 heavyBlur:NO];
-        [glass applyToHostView:self];
-    }
-
-    // ------------------------------------------------------------------------
-    // SCREEN 4: NOW PLAYING (NowPlaying_BarPageImpl, Queue/Share buttons)
-    // ------------------------------------------------------------------------
-    else if (LFClassMatches(self, @"NowPlaying_BarPageImpl")) {
-        [LFTwilightBackgroundView attachToView:self];
-    } else if (LFClassMatches(self, @"QueueButtonNowPlaying") || LFClassMatches(self, @"ShareButtonNowPlayingView")) {
-        self.tintColor = [LFTheme iconInactive];
-    }
-
-    // ------------------------------------------------------------------------
-    // SCREEN 5: MINI PLAYER (SGRMiniPlayer, NowPlayingBarContainer, SPTNowPlayingBar)
-    // ------------------------------------------------------------------------
-    else if (LFClassMatches(self, @"SGRMiniPlayer") || LFClassMatches(self, @"NowPlayingBarContainer")) {
-        self.layer.cornerRadius = kLFMiniPlayerCornerRadius;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFMiniPlayerCornerRadius heavyBlur:YES];
-        [glass applyToHostView:self];
-    }
-
-    // ------------------------------------------------------------------------
-    // SCREEN 6: TAB BAR (SGRSystemTabBar, SGRTabBarHost)
-    // ------------------------------------------------------------------------
-    else if (LFClassMatches(self, @"SGRSystemTabBar") || LFClassMatches(self, @"SGRTabBarHost")) {
-        self.layer.cornerRadius = kLFTabBarCornerRadius;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFTabBarCornerRadius heavyBlur:YES];
-        [glass applyToHostView:self];
-    }
-
     // Context menus, sheets & popups: heavy blur glass + lavender border
-    else if (LFClassMatches(self, @"_UIContextMenuContainerView") || LFClassMatches(self, @"UIDropShadowView")) {
+    if (LFClassMatches(self, @"_UIContextMenuContainerView") || LFClassMatches(self, @"UIDropShadowView")) {
         LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFSheetCornerRadius heavyBlur:YES];
         glass.showFocusGlow = YES;
+        [glass applyToHostView:self];
+    }
+    // Mini Player container
+    else if (LFClassMatches(self, @"NowPlayingBarContainer")) {
+        self.layer.cornerRadius = kLFMiniPlayerCornerRadius;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        self.clipsToBounds = YES;
+        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFMiniPlayerCornerRadius heavyBlur:YES];
         [glass applyToHostView:self];
     }
 }
@@ -179,7 +128,7 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
 }
 %end
 
-// Toggles, Sliders, Progress Bars & Spring Press Controls
+// Toggles, Sliders & Progress Bars (no giant shadow blobs on UISlider!)
 %hook UISwitch
 - (void)didMoveToWindow {
     %orig;
@@ -194,7 +143,6 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
     self.minimumTrackTintColor = [LFTheme softHighlight];
     self.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.20];
     self.thumbTintColor = [LFTheme blushWhite];
-    [LFTheme applyLavenderGlowToLayer:self.layer radius:6.0 opacity:0.40f];
 }
 %end
 
@@ -213,8 +161,18 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
 }
 %end
 
-// Typography: High-contrast italic serif for large titles, clean tracked sans for body
+// Typography & Rebrand Labels
+%hook UILabel
+- (void)setText:(NSString *)text {
+    %orig(LFRebrandText(text));
+}
+%end
+
 %hook SPTEncoreLabel
+- (void)setText:(NSString *)text {
+    %orig(LFRebrandText(text));
+}
+
 - (void)setFont:(UIFont *)font {
     if (font && font.pointSize >= 22.0) {
         %orig([LFTheme headingSerifFontOfSize:font.pointSize]);
@@ -237,25 +195,73 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
 - (void)setTintColor:(UIColor *)tintColor {
     if (LFIsSpotifyGreen(tintColor)) {
         tintColor = [LFTheme softHighlight];
-        [LFTheme applyLavenderGlowToLayer:self.layer radius:8.0 opacity:0.55f];
     } else if (!tintColor) {
         tintColor = [LFTheme iconInactive];
     }
     %orig(tintColor);
 }
+
+- (void)setImage:(UIImage *)image {
+    NSString *acc = self.accessibilityIdentifier ?: self.accessibilityLabel ?: @"";
+    if ([acc.lowercaseString containsString:@"spotify"] && [acc.lowercaseString containsString:@"logo"]) {
+        UIImage *brand = [LFTheme brandIconOfSize:MAX(26.0, self.bounds.size.height)];
+        if (brand) {
+            %orig(brand);
+            return;
+        }
+    }
+    %orig(image);
+}
 %end
 
 // ============================================================================
-// MARK: - SCREEN 1: HOME
+// MARK: - SCREEN 1 & 3: HOME + LIBRARY + HUB PAGES (TWILIGHT SKY + GLASS CARDS)
 // ============================================================================
 
 %hook UIViewController
 - (void)viewDidLoad {
     %orig;
     if (LFClassMatches(self, @"SPTHubViewController") ||
-        LFClassMatches(self, @"Home_EvoPageImpl") ||
-        LFClassMatches(self, @"YourLibrary")) {
+        LFClassMatches(self, @"Home") ||
+        LFClassMatches(self, @"Search") ||
+        LFClassMatches(self, @"YourLibrary") ||
+        LFClassMatches(self, @"Playlist") ||
+        LFClassMatches(self, @"NowPlaying")) {
         [LFTwilightBackgroundView attachToView:self.view];
+    }
+}
+%end
+
+// Lightweight 120fps glass tint on collection/table cells (no stacked blurs!)
+%hook UICollectionView
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window) {
+        self.backgroundColor = [UIColor clearColor];
+    }
+}
+%end
+
+%hook UICollectionViewCell
+- (void)layoutSubviews {
+    %orig;
+    if (self.bounds.size.width > 60 && self.bounds.size.height >= 44 && self.bounds.size.height <= 340) {
+        self.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:kLFGlassFillAlphaMin];
+        self.contentView.layer.cornerRadius = kLFCardCornerRadius;
+        self.contentView.layer.cornerCurve = kCACornerCurveContinuous;
+        self.contentView.layer.borderWidth = 0.5;
+        self.contentView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+        self.contentView.clipsToBounds = YES;
+    }
+}
+%end
+
+%hook UITableView
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window) {
+        self.backgroundColor = [UIColor clearColor];
+        self.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.08];
     }
 }
 %end
@@ -274,6 +280,7 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
         field.textColor = [LFTheme textPrimary];
         field.layer.cornerRadius = 20.0;
         field.layer.cornerCurve = kCACornerCurveContinuous;
+        field.clipsToBounds = YES;
         LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:20.0 heavyBlur:NO];
         [glass applyToHostView:field];
     }
@@ -301,20 +308,6 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
 %end
 
 // ============================================================================
-// MARK: - SCREEN 3: LIBRARY (Glass Header, Chips & Playlist Table)
-// ============================================================================
-
-%hook UITableView
-- (void)didMoveToWindow {
-    %orig;
-    if (LFClassMatches(self, @"SPTFreeTierPlaylistTableView")) {
-        self.backgroundColor = [UIColor clearColor];
-        self.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.08];
-    }
-}
-%end
-
-// ============================================================================
 // MARK: - SCREEN 4: NOW PLAYING (Blurred Album Art + Purple Multiply Tint, Gradient Play)
 // ============================================================================
 
@@ -331,13 +324,21 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
     self.minimumTrackTintColor = [LFTheme softHighlight];
     self.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.18];
     self.thumbTintColor = [LFTheme blushWhite];
-    [LFTheme applyLavenderGlowToLayer:self.layer radius:10.0 opacity:0.55f];
 }
 %end
 
-// Apply full-bleed blurred artwork + 40% purple multiply overlay on Now Playing artwork containers
 %hook UIImageView
 - (void)setImage:(UIImage *)image {
+    // Rebrand any Spotify logo imageView
+    NSString *acc = self.accessibilityIdentifier ?: self.accessibilityLabel ?: @"";
+    if ([acc.lowercaseString containsString:@"spotify"] && [acc.lowercaseString containsString:@"logo"]) {
+        UIImage *brand = [LFTheme brandIconOfSize:MAX(26.0, self.bounds.size.height)];
+        if (brand) {
+            %orig(brand);
+            return;
+        }
+    }
+
     %orig(image);
     if (!image || !self.superview) return;
     if (LFClassMatches(self.superview, @"NowPlaying") &&
@@ -372,7 +373,7 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
 %end
 
 // ============================================================================
-// MARK: - SCREEN 5: MINI PLAYER (Floating Glass Capsule + Tinted Progress Line)
+// MARK: - SCREEN 5: MINI PLAYER (Floating Glass Capsule + Clean Bottom Line)
 // ============================================================================
 
 %hook SPTNowPlayingBar
@@ -380,31 +381,43 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
     %orig;
     self.layer.cornerRadius = kLFMiniPlayerCornerRadius;
     self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.clipsToBounds = YES;
+
     LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFMiniPlayerCornerRadius heavyBlur:YES];
     [glass applyToHostView:self];
 
-    // Subtle tinted lavender progress accent along the bottom edge
+    // Clean 2pt lavender accent line tucked neatly at the very bottom
     UIView *line = [self viewWithTag:kLFProgressLineTag];
     if (!line) {
-        line = [[UIView alloc] initWithFrame:CGRectMake(16, self.bounds.size.height - 2.0, MAX(0, self.bounds.size.width - 32), 2.0)];
+        line = [[UIView alloc] initWithFrame:CGRectMake(18, self.bounds.size.height - 2.0, MAX(0, self.bounds.size.width - 36), 2.0)];
         line.tag = kLFProgressLineTag;
         line.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
         line.backgroundColor = [LFTheme softHighlight];
-        [LFTheme applyLavenderGlowToLayer:line.layer radius:4.0 opacity:0.65f];
         [self addSubview:line];
+    } else {
+        line.frame = CGRectMake(18, self.bounds.size.height - 2.0, MAX(0, self.bounds.size.width - 36), 2.0);
     }
 }
 %end
 
 // ============================================================================
-// MARK: - SCREEN 6: TAB BAR (Floating Glass Pill + Lavender Active Glow)
+// MARK: - SCREEN 6: TAB BAR (Transparent Backdrop + Floating Glass Pill + Brand Tab)
 // ============================================================================
 
 %hook UITabBar
 - (void)layoutSubviews {
     %orig;
+    // Strip opaque default bar background so only our floating glass pill shows
+    self.backgroundImage = [UIImage new];
+    self.shadowImage = [UIImage new];
+    self.backgroundColor = [UIColor clearColor];
+    self.translucent = YES;
+
     UITabBarAppearance *appearance = [[UITabBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
+    appearance.backgroundColor = [UIColor clearColor];
+    appearance.shadowColor = [UIColor clearColor];
+
     appearance.stackedLayoutAppearance.normal.iconColor = [LFTheme iconInactive];
     appearance.stackedLayoutAppearance.normal.titleTextAttributes = @{
         NSForegroundColorAttributeName: [LFTheme textSecondary],
@@ -420,18 +433,28 @@ static inline void LFStylePlayButtonGradient(UIButton *button) {
     self.tintColor = [LFTheme softHighlight];
     self.unselectedItemTintColor = [LFTheme iconInactive];
 
-    // Inset floating glass pill
-    CGRect insetBounds = CGRectInset(self.bounds, 14.0, 4.0);
+    // Rebrand the Premium tab to "Lyam-Tify" with the custom logo icon
+    for (UITabBarItem *item in self.items) {
+        if ([item.title isEqualToString:@"Premium"] || [item.title isEqualToString:@"Spotify"]) {
+            item.title = kLFBrandName;
+            UIImage *brandImg = [LFTheme brandIconOfSize:24.0];
+            if (brandImg) {
+                item.image = brandImg;
+                item.selectedImage = brandImg;
+            }
+        }
+    }
+
+    // Floating glass pill inset from screen edges
+    CGRect insetBounds = CGRectInset(self.bounds, 12.0, 2.0);
     LFLiquidGlassView *glass = (LFLiquidGlassView *)[self viewWithTag:kLFGlassContainerTag];
     if (!glass) {
         glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFTabBarCornerRadius heavyBlur:YES];
         glass.frame = insetBounds;
         glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        self.backgroundColor = [UIColor clearColor];
         [self insertSubview:glass atIndex:0];
     } else {
         glass.frame = insetBounds;
     }
-    [LFTheme applyLavenderGlowToLayer:self.layer radius:12.0 opacity:0.25f];
 }
 %end

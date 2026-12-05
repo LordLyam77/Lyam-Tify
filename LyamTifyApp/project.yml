@@ -18,9 +18,26 @@ targets:
       - path: Assets.xcassets
     info:
       path: Info.plist
+      properties:
+        CFBundleDisplayName: Lyam-Tify
+        UILaunchStoryboardName: LaunchScreen
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIBackgroundModes:
+          - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: com.lyamff.lyamtify
+            CFBundleURLSchemes:
+              - lyamtify
     settings:
       base:
         PRODUCT_NAME: LyamTify
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
         PRODUCT_BUNDLE_IDENTIFIER: com.lyamff.lyamtify
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"

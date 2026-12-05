@@ -14,8 +14,8 @@ enum LFConfig {
     static let bgDeepHex         = "#12081F" // Near-black plum
     static let bgMidHex          = "#2A1A4A" // Deep indigo
     static let bgTopGlowHex      = "#4B2A7A" // Twilight violet
-    static let primaryAccentHex  = "#7B4BC2" // Violet
-    static let secondaryAccentHex= "#A77BD6" // Orchid
+    static let primaryAccentHex   = "#7B4BC2" // Violet
+    static let secondaryAccentHex = "#A77BD6" // Orchid
     static let softHighlightHex  = "#CDB4F0" // Lavender
     static let blushWhiteHex     = "#F6E3EE" // Glow / highlight
     static let warmCloudHex      = "#E8B4C8" // Warm cloud tint

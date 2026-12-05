@@ -21,31 +21,30 @@ static NSString * const kLFColorWarmCloudHex      = @"#E8B4C8"; // Warm cloud ti
 
 // --- Text & Icon Opacity ---
 static const CGFloat kLFTextPrimaryAlpha          = 1.00;     // #FFFFFF
-static const CGFloat kLFTextSecondaryAlpha        = 0.72;     // WCAG AA >= 4.5:1 over glass
+static const CGFloat kLFTextSecondaryAlpha        = 0.74;     // WCAG AA >= 4.5:1 over glass
 static const CGFloat kLFIconInactiveAlpha         = 0.85;     // White @ 85%
 
-// --- Glass Material ---
-static const CGFloat kLFGlassFillAlphaMin         = 0.08;
-static const CGFloat kLFGlassFillAlphaMax         = 0.14;
-static const CGFloat kLFGlassBorderTopAlpha       = 0.42;     // Top-left inner border
-static const CGFloat kLFGlassBorderBottomAlpha    = 0.06;     // Bottom-right inner border
-static const CGFloat kLFGlassSpecularTopAlpha     = 0.50;     // Top edge rim light
-static const CGFloat kLFGlassShadowAlpha          = 0.42;     // Outer shadow opacity
-static const CGFloat kLFGlassShadowRadius         = 24.0;
-static const CGFloat kLFGlassShadowOffsetY        = 8.0;
+// --- Luminous Liquid Glass Material ---
+static const CGFloat kLFGlassFillAlphaMin         = 0.12;     // Visible frosted fill
+static const CGFloat kLFGlassFillAlphaMax         = 0.18;     // Heavy glass fill
+static const CGFloat kLFGlassBorderTopAlpha       = 0.58;     // Crisp top-left rim
+static const CGFloat kLFGlassBorderBottomAlpha    = 0.12;     // Soft bottom-right rim
+static const CGFloat kLFGlassSpecularTopAlpha     = 0.75;     // Top specular highlight
+static const CGFloat kLFGlassShadowAlpha          = 0.45;     // Outer shadow opacity
+static const CGFloat kLFGlassShadowRadius         = 20.0;
+static const CGFloat kLFGlassShadowOffsetY        = 6.0;
 
 // --- Corner Radii ---
-static const CGFloat kLFCardCornerRadius          = 16.0;     // Smooth card/pill radius
-static const CGFloat kLFLargeCardCornerRadius     = 22.0;     // Large featured cards
+static const CGFloat kLFCardCornerRadius          = 18.0;     // Glass tiles & cards
 static const CGFloat kLFMiniPlayerCornerRadius    = 22.0;     // Floating capsule
 static const CGFloat kLFTabBarCornerRadius        = 28.0;     // Floating glass pill
 static const CGFloat kLFSheetCornerRadius         = 26.0;     // Context menus & sheets
 
 // --- Atmospheric Background ---
-static const CGFloat kLFCloudOpacityLow           = 0.14;     // Soft streaky clouds
-static const CGFloat kLFCloudOpacityHigh          = 0.22;
-static const NSTimeInterval kLFCloudDriftDuration = 26.0;     // 20–30s subtle loop
-static const CGFloat kLFFilmGrainOpacity          = 0.035;    // 3–5% subtle 1:1 grain
+static const CGFloat kLFCloudOpacityLow           = 0.22;     // Luminous drifting clouds
+static const CGFloat kLFCloudOpacityHigh          = 0.32;
+static const NSTimeInterval kLFCloudDriftDuration = 24.0;     // 20–30s subtle loop
+static const CGFloat kLFFilmGrainOpacity          = 0.035;    // 3.5% 1:1 film grain
 static const CGFloat kLFNowPlayingMultiplyAlpha   = 0.40;     // 40% purple tint multiply
 
 // --- Animations ---
@@ -53,14 +52,13 @@ static const NSTimeInterval kLFSpringDuration     = 0.35;
 static const CGFloat kLFSpringDamping             = 0.78;
 static const CGFloat kLFPressScale                = 0.97;
 
-// --- View Tags (Prevent Stacked Blurs) ---
+// --- View Tags ---
 static const NSInteger kLFTwilightBgTag           = 904201;
 static const NSInteger kLFGlassContainerTag       = 904202;
-static const NSInteger kLFNowPlayingArtBgTag      = 904203;
 static const NSInteger kLFProgressLineTag         = 904204;
 
 // ============================================================================
-// MARK: - SHARED THEME CONSTANTS & HELPERS
+// MARK: - COLOR & DETECTION HELPERS
 // ============================================================================
 
 static inline UIColor *LFColorFromHex(NSString *hex, CGFloat alpha) {
@@ -73,13 +71,30 @@ static inline UIColor *LFColorFromHex(NSString *hex, CGFloat alpha) {
                            alpha:alpha];
 }
 
-// Detect Spotify's signature greens so we can remap them without touching album art
 static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     if (!color) return NO;
     CGFloat r = 0, g = 0, b = 0, a = 0;
     if (![color getRed:&r green:&g blue:&b alpha:&a]) return NO;
     if (a < 0.05) return NO;
     return (g > 0.55 && r < 0.35 && b < 0.55 && (g - r) > 0.25);
+}
+
+// Detect opaque Spotify near-black backgrounds (#000000, #121212, #181818)
+static inline BOOL LFIsSpotifyOpaqueBlack(UIColor *color) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return NO;
+    if (a < 0.85) return NO;
+    return (r <= 0.12 && g <= 0.12 && b <= 0.13);
+}
+
+// Detect opaque Spotify dark-gray card backgrounds (#1E1E1E - #303030)
+static inline BOOL LFIsSpotifyCardGray(UIColor *color) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return NO;
+    if (a < 0.85) return NO;
+    return (r > 0.12 && r <= 0.25 && g > 0.12 && g <= 0.25 && b > 0.12 && b <= 0.27 && fabs(r - b) < 0.05);
 }
 
 @interface LFTheme : NSObject
@@ -95,35 +110,37 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
 + (UIColor *)textSecondary;
 + (UIColor *)iconInactive;
 
-// Typography
 + (UIFont *)headingSerifFontOfSize:(CGFloat)size;
 + (UIFont *)bodySansFontOfSize:(CGFloat)size weight:(UIFontWeight)weight;
 
-// Brand Assets & Helpers
 + (UIImage *)brandLogoImage;
 + (UIImage *)brandIconOfSize:(CGFloat)side;
 + (void)applySpringPressAnimationToView:(UIView *)view pressed:(BOOL)pressed;
 + (void)applyLavenderGlowToLayer:(CALayer *)layer radius:(CGFloat)radius opacity:(float)opacity;
 + (UIImage *)sharedFilmGrainImage;
+
+// Lightweight glass card treatment (no stacked UIVisualEffectView for 120fps scrolling)
++ (void)applyGlassCardStyleToView:(UIView *)cardView cornerRadius:(CGFloat)radius;
+// Recursively clear opaque #121212 containers so the twilight sky & glass pop everywhere
++ (void)clearDarkContainersInView:(UIView *)root depth:(NSInteger)depth;
 @end
 
-// Shared Liquid Glass Material View (Tab Bar, Mini Player, Search Bar, Headers, Sheets)
+// Shared Luminous Liquid Glass Material View (Tab Bar, Mini Player, Headers, Sheets)
 @interface LFLiquidGlassView : UIView
 @property (nonatomic, assign) CGFloat cornerRadius;
-@property (nonatomic, assign) CGFloat fillAlpha;
 @property (nonatomic, assign) BOOL heavyBlur;
 @property (nonatomic, assign) BOOL showFocusGlow;
 - (instancetype)initWithCornerRadius:(CGFloat)radius heavyBlur:(BOOL)heavyBlur;
 - (void)applyToHostView:(UIView *)hostView;
 @end
 
-// Shared Twilight Sky + Drifting Clouds + 1:1 Tiled Film Grain Background View
+// Shared Twilight Sky + Drifting Streaky Clouds + 1:1 Film Grain
 @interface LFTwilightBackgroundView : UIView
 + (void)attachToView:(UIView *)hostView;
 @end
 
 // ============================================================================
-// MARK: - INLINE IMPLEMENTATION
+// MARK: - IMPLEMENTATION
 // ============================================================================
 
 @implementation LFTheme
@@ -153,8 +170,6 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
 }
 
 + (UIFont *)bodySansFontOfSize:(CGFloat)size weight:(UIFontWeight)weight {
-    UIFont *inter = [UIFont fontWithName:@"Inter-Regular" size:size];
-    if (inter && weight == UIFontWeightRegular) return inter;
     return [UIFont systemFontOfSize:size weight:weight];
 }
 
@@ -219,14 +234,76 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     return grainImage;
 }
 
++ (void)applyGlassCardStyleToView:(UIView *)cardView cornerRadius:(CGFloat)radius {
+    if (!cardView || cardView.bounds.size.width < 20 || cardView.bounds.size.height < 20) return;
+
+    cardView.backgroundColor = [UIColor clearColor];
+    cardView.layer.cornerRadius = radius;
+    cardView.layer.cornerCurve = kCACornerCurveContinuous;
+    cardView.layer.borderWidth = 1.0;
+    cardView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.28].CGColor;
+    cardView.clipsToBounds = YES;
+
+    // Insert or update diagonal liquid-glass sheen layer at index 0
+    static NSString * const kSheenName = @"LFGlassSheenLayer";
+    CAGradientLayer *sheen = nil;
+    for (CALayer *sub in cardView.layer.sublayers) {
+        if ([sub.name isEqualToString:kSheenName]) {
+            sheen = (CAGradientLayer *)sub;
+            break;
+        }
+    }
+    if (!sheen) {
+        sheen = [CAGradientLayer layer];
+        sheen.name = kSheenName;
+        sheen.colors = @[
+            (id)[UIColor colorWithWhite:1.0 alpha:0.20].CGColor,
+            (id)LFColorFromHex(kLFColorSoftHighlightHex, 0.11).CGColor,
+            (id)LFColorFromHex(kLFColorPrimaryAccentHex, 0.09).CGColor
+        ];
+        sheen.locations = @[@0.0, @0.45, @1.0];
+        sheen.startPoint = CGPointMake(0.0, 0.0);
+        sheen.endPoint = CGPointMake(1.0, 1.0);
+        [cardView.layer insertSublayer:sheen atIndex:0];
+    }
+    if (!CGRectEqualToRect(sheen.frame, cardView.bounds)) {
+        sheen.frame = cardView.bounds;
+    }
+}
+
++ (void)clearDarkContainersInView:(UIView *)root depth:(NSInteger)depth {
+    if (!root || depth > 7) return;
+    if (root.tag == kLFTwilightBgTag || root.tag == kLFGlassContainerTag) return;
+    if ([root isKindOfClass:[UIImageView class]] ||
+        [root isKindOfClass:[UILabel class]] ||
+        [root isKindOfClass:[UITabBar class]]) {
+        return;
+    }
+
+    if (LFIsSpotifyOpaqueBlack(root.backgroundColor)) {
+        root.backgroundColor = [UIColor clearColor];
+    } else if (LFIsSpotifyCardGray(root.backgroundColor) &&
+               root.bounds.size.width > 40 &&
+               root.bounds.size.height >= 28 &&
+               root.bounds.size.height <= 360) {
+        CGFloat r = root.layer.cornerRadius > 4.0 ? root.layer.cornerRadius : kLFCardCornerRadius;
+        [self applyGlassCardStyleToView:root cornerRadius:r];
+    }
+
+    for (UIView *sub in root.subviews) {
+        [self clearDarkContainersInView:sub depth:depth + 1];
+    }
+}
+
 @end
 
 // ============================================================================
-// MARK: - LFLiquidGlassView
+// MARK: - LFLiquidGlassView (Luminous Refraction + Specular Rim)
 // ============================================================================
 
 @interface LFLiquidGlassView ()
 @property (nonatomic, strong) UIVisualEffectView *blurView;
+@property (nonatomic, strong) CAGradientLayer *tintSheenLayer;
 @property (nonatomic, strong) CAGradientLayer *innerBorderLayer;
 @property (nonatomic, strong) CAShapeLayer *innerBorderMask;
 @property (nonatomic, strong) CAGradientLayer *specularRimLayer;
@@ -239,27 +316,38 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     if (self) {
         _cornerRadius = radius;
         _heavyBlur = heavyBlur;
-        _fillAlpha = heavyBlur ? kLFGlassFillAlphaMax : kLFGlassFillAlphaMin;
         self.tag = kLFGlassContainerTag;
         self.userInteractionEnabled = NO;
         self.clipsToBounds = NO;
 
-        // Soft outer shadow
+        // Soft outer shadow: 0 6px 20px rgba(18,8,31,0.45)
         self.layer.shadowColor = LFColorFromHex(kLFColorBgDeepHex, 1.0).CGColor;
         self.layer.shadowOpacity = kLFGlassShadowAlpha;
         self.layer.shadowRadius = kLFGlassShadowRadius;
         self.layer.shadowOffset = CGSizeMake(0, kLFGlassShadowOffsetY);
 
-        UIBlurEffectStyle style = heavyBlur ? UIBlurEffectStyleSystemChromeMaterialDark : UIBlurEffectStyleSystemUltraThinMaterialDark;
+        // Use SystemThinMaterialDark / SystemChromeMaterialDark so blur stays luminous, not flat black
+        UIBlurEffectStyle style = heavyBlur ? UIBlurEffectStyleSystemThinMaterialDark : UIBlurEffectStyleSystemUltraThinMaterialDark;
         _blurView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:style]];
         _blurView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         _blurView.layer.cornerRadius = radius;
         _blurView.layer.cornerCurve = kCACornerCurveContinuous;
         _blurView.clipsToBounds = YES;
-        _blurView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:_fillAlpha];
         [self addSubview:_blurView];
 
-        // 1px inner gradient border: 0.42 top-left -> lavender -> 0.06 bottom-right
+        // Luminous diagonal liquid-glass sheen (white -> lavender -> orchid tint)
+        _tintSheenLayer = [CAGradientLayer layer];
+        _tintSheenLayer.colors = @[
+            (id)[UIColor colorWithWhite:1.0 alpha:(heavyBlur ? 0.22 : 0.16)].CGColor,
+            (id)LFColorFromHex(kLFColorSoftHighlightHex, 0.14).CGColor,
+            (id)LFColorFromHex(kLFColorSecondaryAccentHex, 0.08).CGColor
+        ];
+        _tintSheenLayer.locations = @[@0.0, @0.45, @1.0];
+        _tintSheenLayer.startPoint = CGPointMake(0.0, 0.0);
+        _tintSheenLayer.endPoint = CGPointMake(1.0, 1.0);
+        [_blurView.contentView.layer addSublayer:_tintSheenLayer];
+
+        // Crisp 1.25px inner gradient border (top-left bright white -> lavender -> subtle bottom-right)
         _innerBorderLayer = [CAGradientLayer layer];
         _innerBorderLayer.colors = @[
             (id)[UIColor colorWithWhite:1.0 alpha:kLFGlassBorderTopAlpha].CGColor,
@@ -273,15 +361,15 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
         _innerBorderMask = [CAShapeLayer layer];
         _innerBorderMask.fillColor = [UIColor clearColor].CGColor;
         _innerBorderMask.strokeColor = [UIColor whiteColor].CGColor;
-        _innerBorderMask.lineWidth = 1.0;
+        _innerBorderMask.lineWidth = 1.25;
         _innerBorderLayer.mask = _innerBorderMask;
         [_blurView.contentView.layer addSublayer:_innerBorderLayer];
 
-        // Specular rim light along top edge
+        // Specular highlight along top rim
         _specularRimLayer = [CAGradientLayer layer];
         _specularRimLayer.colors = @[
             (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
-            (id)[UIColor colorWithWhite:1.0 alpha:kLFGlassSpecularTopAlpha].CGColor,
+            (id)LFColorFromHex(kLFColorBlushWhiteHex, kLFGlassSpecularTopAlpha).CGColor,
             (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor
         ];
         _specularRimLayer.startPoint = CGPointMake(0.0, 0.5);
@@ -295,11 +383,11 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     _showFocusGlow = showFocusGlow;
     if (showFocusGlow) {
         _innerBorderLayer.colors = @[
+            (id)[LFTheme blushWhite].CGColor,
             (id)[LFTheme softHighlight].CGColor,
-            (id)[LFTheme secondaryAccent].CGColor,
-            (id)[LFTheme softHighlight].CGColor
+            (id)[LFTheme secondaryAccent].CGColor
         ];
-        [LFTheme applyLavenderGlowToLayer:self.layer radius:12.0 opacity:0.50f];
+        [LFTheme applyLavenderGlowToLayer:self.layer radius:12.0 opacity:0.55f];
     } else {
         _innerBorderLayer.colors = @[
             (id)[UIColor colorWithWhite:1.0 alpha:kLFGlassBorderTopAlpha].CGColor,
@@ -315,14 +403,16 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
+    if (CGRectIsEmpty(self.bounds)) return;
     _blurView.frame = self.bounds;
     _blurView.layer.cornerRadius = _cornerRadius;
+    _tintSheenLayer.frame = self.bounds;
 
-    CGRect insetRect = CGRectInset(self.bounds, 0.5, 0.5);
+    CGRect insetRect = CGRectInset(self.bounds, 0.6, 0.6);
     _innerBorderLayer.frame = self.bounds;
     _innerBorderMask.path = [UIBezierPath bezierPathWithRoundedRect:insetRect cornerRadius:_cornerRadius].CGPath;
 
-    _specularRimLayer.frame = CGRectMake(_cornerRadius * 0.5, 0.5, MAX(0, self.bounds.size.width - _cornerRadius), 1.0);
+    _specularRimLayer.frame = CGRectMake(_cornerRadius * 0.45, 0.5, MAX(0, self.bounds.size.width - _cornerRadius * 0.9), 1.5);
     self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:_cornerRadius].CGPath;
 }
 
@@ -365,7 +455,7 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     if (self) {
         self.clipsToBounds = YES;
 
-        // Vertical twilight gradient (#4B2A7A -> #2A1A4A -> #12081F)
+        // Vertical twilight sky (#4B2A7A -> #2A1A4A -> #12081F)
         _baseGradient = [CAGradientLayer layer];
         _baseGradient.colors = @[
             (id)[LFTheme bgTopGlow].CGColor,
@@ -377,18 +467,18 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
         _baseGradient.endPoint = CGPointMake(0.5, 1.0);
         [self.layer addSublayer:_baseGradient];
 
-        // Soft streaky lavender/pink clouds (no blocky edges)
+        // Luminous drifting streaky lavender/pink clouds
         _cloudStreakA = [self makeCloudLayerWithColor:LFColorFromHex(kLFColorSoftHighlightHex, kLFCloudOpacityHigh)
-                                                angle:CGPointMake(0.0, 0.15)
-                                                  end:CGPointMake(1.0, 0.85)];
+                                                angle:CGPointMake(0.0, 0.12)
+                                                  end:CGPointMake(1.0, 0.88)];
         [self.layer addSublayer:_cloudStreakA];
 
         _cloudStreakB = [self makeCloudLayerWithColor:LFColorFromHex(kLFColorWarmCloudHex, kLFCloudOpacityLow)
-                                                angle:CGPointMake(1.0, 0.2)
-                                                  end:CGPointMake(0.0, 0.8)];
+                                                angle:CGPointMake(1.0, 0.18)
+                                                  end:CGPointMake(0.0, 0.82)];
         [self.layer addSublayer:_cloudStreakB];
 
-        // True 1:1 tiled film grain via colorWithPatternImage (no stretching/blotches)
+        // True 1:1 tiled film grain via colorWithPatternImage
         _grainOverlayView = [[UIView alloc] initWithFrame:self.bounds];
         _grainOverlayView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         _grainOverlayView.userInteractionEnabled = NO;
@@ -405,10 +495,10 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     layer.colors = @[
         (id)[UIColor clearColor].CGColor,
         (id)color.CGColor,
-        (id)LFColorFromHex(kLFColorBlushWhiteHex, 0.10).CGColor,
+        (id)LFColorFromHex(kLFColorBlushWhiteHex, 0.16).CGColor,
         (id)[UIColor clearColor].CGColor
     ];
-    layer.locations = @[@0.0, @0.38, @0.58, @1.0];
+    layer.locations = @[@0.0, @0.35, @0.58, @1.0];
     layer.startPoint = start;
     layer.endPoint = end;
     return layer;
@@ -416,8 +506,8 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
 
 - (void)startCloudAnimations {
     CABasicAnimation *driftA = [CABasicAnimation animationWithKeyPath:@"transform.translation.x"];
-    driftA.fromValue = @(-20.0);
-    driftA.toValue = @(20.0);
+    driftA.fromValue = @(-22.0);
+    driftA.toValue = @(22.0);
     driftA.duration = kLFCloudDriftDuration;
     driftA.autoreverses = YES;
     driftA.repeatCount = HUGE_VALF;
@@ -425,8 +515,8 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
     [_cloudStreakA addAnimation:driftA forKey:@"lf_cloudDriftA"];
 
     CABasicAnimation *driftB = [CABasicAnimation animationWithKeyPath:@"transform.translation.y"];
-    driftB.fromValue = @(-14.0);
-    driftB.toValue = @(14.0);
+    driftB.fromValue = @(-16.0);
+    driftB.toValue = @(16.0);
     driftB.duration = kLFCloudDriftDuration + 4.0;
     driftB.autoreverses = YES;
     driftB.repeatCount = HUGE_VALF;
@@ -441,7 +531,7 @@ static inline BOOL LFIsSpotifyGreen(UIColor *color) {
 
     CGFloat w = self.bounds.size.width;
     CGFloat h = self.bounds.size.height;
-    _cloudStreakA.frame = CGRectMake(-36, h * 0.05, w + 72, h * 0.45);
+    _cloudStreakA.frame = CGRectMake(-36, h * 0.04, w + 72, h * 0.46);
     _cloudStreakB.frame = CGRectMake(-36, h * 0.40, w + 72, h * 0.48);
 }
 

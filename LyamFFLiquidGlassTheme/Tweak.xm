@@ -23,7 +23,7 @@
 static char kLFConfiguredKey;
 static char kLFTabBarConfiguredKey;
 static char kLFVCThemedKey;
-static char kLFCellThemedKey;
+static char kLFCellSizeKey;
 static char kLFPlayGradKey;
 
 static inline BOOL LFClassMatches(id obj, NSString *substring) {
@@ -79,7 +79,7 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 }
 
 // ============================================================================
-// MARK: - 0. GLOBAL ACCENTS, CONTROLS, HEADERS & SHEETS (ZERO HOT-PATH LOOPS)
+// MARK: - 0. GLOBAL ACCENTS, CONTROLS, HEADERS & SHEETS
 // ============================================================================
 
 %hook UISwitch
@@ -98,7 +98,7 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.minimumTrackTintColor = [LFTheme softHighlight];
-    self.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.20];
+    self.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.22];
     self.thumbTintColor = [LFTheme blushWhite];
 }
 %end
@@ -109,7 +109,7 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.progressTintColor = [LFTheme softHighlight];
-    self.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.16];
+    self.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.18];
 }
 %end
 
@@ -118,11 +118,16 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     %orig;
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
     if (LFIsSpotifyGreen(self.backgroundColor)) {
         self.backgroundColor = [LFTheme primaryAccent];
     }
     if (LFIsSpotifyGreen(self.tintColor)) {
         self.tintColor = [LFTheme secondaryAccent];
+    }
+    // Style glass filter chips / rounded pill buttons cleanly
+    if (LFIsSpotifyCardGray(self.backgroundColor) && self.bounds.size.height >= 26 && self.bounds.size.height <= 46) {
+        [LFTheme applyGlassCardStyleToView:self cornerRadius:self.bounds.size.height * 0.5];
     }
 }
 
@@ -154,8 +159,8 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 
     UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
     [appearance configureWithTransparentBackground];
-    appearance.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
-    appearance.backgroundColor = [UIColor colorWithWhite:1.0 alpha:kLFGlassFillAlphaMin];
+    appearance.backgroundEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterialDark];
+    appearance.backgroundColor = LFColorFromHex(kLFColorBgMidHex, 0.28);
     appearance.titleTextAttributes = @{
         NSForegroundColorAttributeName: [LFTheme textPrimary],
         NSFontAttributeName: [LFTheme bodySansFontOfSize:17.0 weight:UIFontWeightSemibold]
@@ -171,54 +176,93 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 }
 %end
 
-// Context menus, sheets & popups: heavy blur glass + lavender border
+// Clear Spotify's opaque AdaptiveTabBarBackgroundContainer & NowPlayingBar background,
+// and glassify context menus & sheets
 %hook UIView
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
+
     if (LFClassMatches(self, @"_UIContextMenuContainerView") || LFClassMatches(self, @"UIDropShadowView")) {
         objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFSheetCornerRadius heavyBlur:YES];
         glass.showFocusGlow = YES;
         [glass applyToHostView:self];
+    } else if (LFClassMatches(self, @"SPTAdaptiveTabBarBackgroundContainer") ||
+               LFClassMatches(self, @"ContentFadeBackgroundNowPlayingBar") ||
+               LFClassMatches(self, @"PillScrollView")) {
+        objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        self.backgroundColor = [UIColor clearColor];
+        for (UIView *sub in self.subviews) {
+            if (![sub isKindOfClass:[UITabBar class]] && !LFClassMatches(sub, @"NowPlayingBar")) {
+                if (LFIsSpotifyOpaqueBlack(sub.backgroundColor) || [sub isKindOfClass:[CAGradientLayer class]]) {
+                    sub.backgroundColor = [UIColor clearColor];
+                }
+            }
+        }
     }
 }
 %end
 
 // ============================================================================
-// MARK: - SCREEN 1, 2, 3 & 4: HOME, SEARCH, LIBRARY, NOW PLAYING (POST-BOOT SAFE)
+// MARK: - SCREEN 1, 2, 3 & 4: ROOT PAGES, SKY, & LUMINOUS GLASS CARDS
 // ============================================================================
 
 %hook UIViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    if (objc_getAssociatedObject(self, &kLFVCThemedKey)) return;
 
-    BOOL isHome       = LFClassMatches(self, @"HomePageHosting") || LFClassMatches(self, @"FunkisViewController") || LFClassMatches(self, @"SPTHubViewController");
+    BOOL isRootTab    = LFClassMatches(self, @"SPTAdaptiveTabBarContainerViewController") || LFClassMatches(self, @"SPTTabBarViewController");
+    BOOL isHome       = LFClassMatches(self, @"HomePageHosting") || LFClassMatches(self, @"FunkisViewController") || LFClassMatches(self, @"SPTHubViewController") || LFClassMatches(self, @"PillScrollViewController");
     BOOL isSearch     = LFClassMatches(self, @"SearchViewController") || LFClassMatches(self, @"SearchUIContainer") || LFClassMatches(self, @"SearchResults");
     BOOL isLibrary    = LFClassMatches(self, @"YourLibraryViewController") || LFClassMatches(self, @"FolderViewController");
     BOOL isNowPlaying = LFClassMatches(self, @"NowPlayingScrollViewController") || LFClassMatches(self, @"NPVScrollViewController") || LFClassMatches(self, @"CompactNowPlaying");
-    BOOL isMiniPlayer = LFClassMatches(self, @"NowPlayingBarContainerViewController") || LFClassMatches(self, @"NowPlayingBarViewController");
+    BOOL isMiniPlayer = LFClassMatches(self, @"NowPlayingBarContainerViewController");
+
+    if (isRootTab) {
+        if (!objc_getAssociatedObject(self, &kLFVCThemedKey)) {
+            objc_setAssociatedObject(self, &kLFVCThemedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [LFTwilightBackgroundView attachToView:self.view];
+        }
+        [LFTheme clearDarkContainersInView:self.view depth:0];
+        return;
+    }
 
     if (isHome || isSearch || isLibrary || isNowPlaying) {
-        objc_setAssociatedObject(self, &kLFVCThemedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [LFTwilightBackgroundView attachToView:self.view];
-
-        // On Now Playing, add a subtle 40% purple tint overlay layer behind controls
-        if (isNowPlaying) {
-            UIView *tint = [[UIView alloc] initWithFrame:self.view.bounds];
-            tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-            tint.userInteractionEnabled = NO;
-            tint.backgroundColor = LFColorFromHex(kLFColorBgTopGlowHex, 0.22);
-            [self.view insertSubview:tint atIndex:1];
+        if (!objc_getAssociatedObject(self, &kLFVCThemedKey)) {
+            objc_setAssociatedObject(self, &kLFVCThemedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [LFTwilightBackgroundView attachToView:self.view];
+            if (isNowPlaying) {
+                UIView *tint = [[UIView alloc] initWithFrame:self.view.bounds];
+                tint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+                tint.userInteractionEnabled = NO;
+                tint.backgroundColor = LFColorFromHex(kLFColorBgTopGlowHex, 0.25);
+                [self.view insertSubview:tint atIndex:1];
+            }
         }
+        // Always strip opaque #121212 child wrappers so twilight sky + glass remain visible
+        [LFTheme clearDarkContainersInView:self.view depth:0];
     } else if (isMiniPlayer) {
-        objc_setAssociatedObject(self, &kLFVCThemedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        self.view.layer.cornerRadius = kLFMiniPlayerCornerRadius;
-        self.view.layer.cornerCurve = kCACornerCurveContinuous;
-        self.view.clipsToBounds = YES;
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFMiniPlayerCornerRadius heavyBlur:YES];
-        [glass applyToHostView:self.view];
+        if (!objc_getAssociatedObject(self, &kLFVCThemedKey)) {
+            objc_setAssociatedObject(self, &kLFVCThemedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            self.view.backgroundColor = [UIColor clearColor];
+            self.view.layer.cornerRadius = kLFMiniPlayerCornerRadius;
+            self.view.layer.cornerCurve = kCACornerCurveContinuous;
+            self.view.clipsToBounds = YES;
+            LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFMiniPlayerCornerRadius heavyBlur:YES];
+            [glass applyToHostView:self.view];
+        }
+    }
+}
+%end
+
+%hook UIScrollView
+- (void)didMoveToWindow {
+    %orig;
+    if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
+    objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (LFIsSpotifyOpaqueBlack(self.backgroundColor)) {
+        self.backgroundColor = [UIColor clearColor];
     }
 }
 %end
@@ -232,19 +276,20 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 }
 %end
 
+// Apply luminous liquid glass tile style to Home / Search / Library collection cells
 %hook UICollectionViewCell
-- (void)didMoveToWindow {
+- (void)layoutSubviews {
     %orig;
-    if (!self.window || objc_getAssociatedObject(self, &kLFCellThemedKey)) return;
-    if (self.bounds.size.width > 60 && self.bounds.size.height >= 44 && self.bounds.size.height <= 340) {
-        objc_setAssociatedObject(self, &kLFCellThemedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        self.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:kLFGlassFillAlphaMin];
-        self.contentView.layer.cornerRadius = kLFCardCornerRadius;
-        self.contentView.layer.cornerCurve = kCACornerCurveContinuous;
-        self.contentView.layer.borderWidth = 0.5;
-        self.contentView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
-        self.contentView.clipsToBounds = YES;
-    }
+    CGSize sz = self.bounds.size;
+    if (sz.width < 60 || sz.height < 36 || sz.height > 360) return;
+
+    NSValue *prevVal = objc_getAssociatedObject(self, &kLFCellSizeKey);
+    if (prevVal && CGSizeEqualToSize([prevVal CGSizeValue], sz)) return;
+    objc_setAssociatedObject(self, &kLFCellSizeKey, [NSValue valueWithCGSize:sz], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    self.backgroundColor = [UIColor clearColor];
+    CGFloat radius = (sz.height <= 64.0) ? 14.0 : kLFCardCornerRadius;
+    [LFTheme applyGlassCardStyleToView:self.contentView cornerRadius:radius];
 }
 %end
 
@@ -254,12 +299,27 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.backgroundColor = [UIColor clearColor];
-    self.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+    self.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+}
+%end
+
+%hook UITableViewCell
+- (void)layoutSubviews {
+    %orig;
+    CGSize sz = self.bounds.size;
+    if (sz.width < 120 || sz.height < 40 || sz.height > 180) return;
+
+    NSValue *prevVal = objc_getAssociatedObject(self, &kLFCellSizeKey);
+    if (prevVal && CGSizeEqualToSize([prevVal CGSizeValue], sz)) return;
+    objc_setAssociatedObject(self, &kLFCellSizeKey, [NSValue valueWithCGSize:sz], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    self.backgroundColor = [UIColor clearColor];
+    self.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
 }
 %end
 
 // ============================================================================
-// MARK: - SCREEN 2: SEARCH BAR (Glass Pill + Lavender Inner Glow on Focus)
+// MARK: - SCREEN 2: SEARCH BAR (Clean Frosted Pill, Zero Overlap)
 // ============================================================================
 
 %hook UISearchBar
@@ -269,15 +329,17 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     self.searchBarStyle = UISearchBarStyleMinimal;
+    self.backgroundColor = [UIColor clearColor];
     self.tintColor = [LFTheme softHighlight];
     UITextField *field = self.searchTextField;
     if (field) {
         field.textColor = [LFTheme textPrimary];
+        field.backgroundColor = LFColorFromHex(kLFColorSoftHighlightHex, 0.14);
         field.layer.cornerRadius = 20.0;
         field.layer.cornerCurve = kCACornerCurveContinuous;
+        field.layer.borderWidth = 1.0;
+        field.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
         field.clipsToBounds = YES;
-        LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:20.0 heavyBlur:NO];
-        [glass applyToHostView:field];
     }
 }
 %end
@@ -285,19 +347,17 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 %hook UISearchTextField
 - (BOOL)becomeFirstResponder {
     BOOL ok = %orig;
-    LFLiquidGlassView *glass = (LFLiquidGlassView *)[self viewWithTag:kLFGlassContainerTag];
-    if ([glass isKindOfClass:[LFLiquidGlassView class]]) {
-        glass.showFocusGlow = YES;
-    }
+    self.layer.borderWidth = 1.5;
+    self.layer.borderColor = [LFTheme softHighlight].CGColor;
+    self.backgroundColor = LFColorFromHex(kLFColorSoftHighlightHex, 0.20);
     return ok;
 }
 
 - (BOOL)resignFirstResponder {
     BOOL ok = %orig;
-    LFLiquidGlassView *glass = (LFLiquidGlassView *)[self viewWithTag:kLFGlassContainerTag];
-    if ([glass isKindOfClass:[LFLiquidGlassView class]]) {
-        glass.showFocusGlow = NO;
-    }
+    self.layer.borderWidth = 1.0;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+    self.backgroundColor = LFColorFromHex(kLFColorSoftHighlightHex, 0.14);
     return ok;
 }
 %end
@@ -319,13 +379,13 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     self.minimumTrackTintColor = [LFTheme softHighlight];
-    self.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.18];
+    self.maximumTrackTintColor = [UIColor colorWithWhite:1.0 alpha:0.20];
     self.thumbTintColor = [LFTheme blushWhite];
 }
 %end
 
 // ============================================================================
-// MARK: - SCREEN 5: MINI PLAYER
+// MARK: - SCREEN 5: MINI PLAYER (Clear Inner Bar + Bottom Lavender Line Only)
 // ============================================================================
 
 %hook SPTNowPlayingBar
@@ -333,17 +393,13 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
     %orig;
     if (!self.window || objc_getAssociatedObject(self, &kLFConfiguredKey)) return;
     objc_setAssociatedObject(self, &kLFConfiguredKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-
-    self.layer.cornerRadius = kLFMiniPlayerCornerRadius;
-    self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.clipsToBounds = YES;
-    LFLiquidGlassView *glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFMiniPlayerCornerRadius heavyBlur:YES];
-    [glass applyToHostView:self];
+    // Keep inner bar transparent; NowPlayingBarContainerViewController holds the single glass capsule
+    self.backgroundColor = [UIColor clearColor];
 }
 
 - (void)layoutSubviews {
     %orig;
-    CGRect lineRect = CGRectMake(18, self.bounds.size.height - 2.0, MAX(0, self.bounds.size.width - 36), 2.0);
+    CGRect lineRect = CGRectMake(16, self.bounds.size.height - 2.0, MAX(0, self.bounds.size.width - 32), 2.0);
     UIView *line = [self viewWithTag:kLFProgressLineTag];
     if (!line) {
         line = [[UIView alloc] initWithFrame:lineRect];
@@ -358,7 +414,7 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 %end
 
 // ============================================================================
-// MARK: - SCREEN 6: TAB BAR (NO LAYOUT LOOP!)
+// MARK: - SCREEN 6: TAB BAR (Clean Floating Glass Pill + Brand Tab)
 // ============================================================================
 
 %hook UITabBar
@@ -401,7 +457,9 @@ static inline void LFRebrandTabBarItems(UITabBar *tabBar) {
 
 - (void)layoutSubviews {
     %orig;
-    CGRect insetBounds = CGRectInset(self.bounds, 12.0, 2.0);
+    CGFloat bottomPad = MAX(0.0, self.safeAreaInsets.bottom - 8.0);
+    CGFloat pillH = MAX(48.0, self.bounds.size.height - bottomPad);
+    CGRect insetBounds = CGRectMake(12.0, 0.0, MAX(0.0, self.bounds.size.width - 24.0), pillH);
     LFLiquidGlassView *glass = (LFLiquidGlassView *)[self viewWithTag:kLFGlassContainerTag];
     if (!glass) {
         glass = [[LFLiquidGlassView alloc] initWithCornerRadius:kLFTabBarCornerRadius heavyBlur:YES];

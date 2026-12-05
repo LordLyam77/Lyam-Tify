@@ -1,52 +1,43 @@
-name: Build Lyam-Tify Liquid Glass
+name: Build Lyam-Tify Standalone IPA
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
-    inputs:
-      ipa_url:
-        description: 'Optional direct URL to Spotify IPA to inject the theme dylib into'
-        required: false
-        default: ''
 
 jobs:
-  build:
+  build-app:
     runs-on: macos-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Theos & iOS SDKs
-        run: |
-          brew install ldid dpkg
-          export THEOS="$HOME/theos"
-          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
-          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
-          rm -rf "$THEOS/sdks"
-          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
+      - name: Install xcodegen
+        run: brew install xcodegen
 
-      - name: Build LyamFFLiquidGlassTheme (.dylib & .deb)
+      - name: Generate Xcode project & build unsigned IPA
         run: |
-          cd LyamFFLiquidGlassTheme
-          make package FINALPACKAGE=1
-          mkdir -p ../dist
-          cp .theos/obj/debug/LyamFFLiquidGlassTheme.dylib ../dist/ 2>/dev/null || cp .theos/obj/LyamFFLiquidGlassTheme.dylib ../dist/
-          install_name_tool -id @rpath/LyamFFLiquidGlassTheme.dylib ../dist/LyamFFLiquidGlassTheme.dylib
-          cp packages/*.deb ../dist/
-          xcrun ibtool --compile ../dist/LaunchScreen.storyboardc LaunchScreen.storyboard || true
+          cd LyamTifyApp
+          xcodegen generate
+          xcodebuild -project LyamTify.xcodeproj \
+            -scheme LyamTify \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
 
-      - name: Inject into IPA (if ipa_url provided)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.ipa_url != '' }}
-        run: |
-          python3 -m pip install --upgrade pip
-          pip3 install https://github.com/asdfzxcvbn/pyzule-rw/archive/main.zip
-          curl -L "${{ inputs.ipa_url }}" -o input.ipa
-          cyan -i input.ipa -o dist/Lyam-Tify-LiquidGlass.ipa -f dist/LyamFFLiquidGlassTheme.dylib
+          mkdir -p ../dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/LyamTify.app ../dist/Payload/
+          cd ../dist
+          zip -qry Lyam-Tify.ipa Payload
+          rm -rf Payload
 
-      - name: Upload Build Artifacts
+      - name: Upload Lyam-Tify.ipa Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Lyam-Tify-LiquidGlass
-          path: dist/
+          name: Lyam-Tify-IPA
+          path: dist/Lyam-Tify.ipa

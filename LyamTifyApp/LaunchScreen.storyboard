@@ -20,11 +20,6 @@
                                     <constraint firstAttribute="width" constant="140" id="LF-Logo-W"/>
                                     <constraint firstAttribute="height" constant="140" id="LF-Logo-H"/>
                                 </constraints>
-                                <userDefinedRuntimeAttributes>
-                                    <userDefinedRuntimeAttribute type="number" keyPath="layer.cornerRadius">
-                                        <integer key="value" value="32"/>
-                                    </userDefinedRuntimeAttribute>
-                                </userDefinedRuntimeAttributes>
                             </imageView>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Lyam-Tify" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="LF-Logo-Lbl">
                                 <rect key="frame" x="132" y="502" width="129" height="32"/>
